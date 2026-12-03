@@ -21,13 +21,15 @@ input,select{width:100%;background:var(--bg);color:var(--ink);border:1px solid v
 .seg{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px}
 .seg button{flex:1;border:0;background:none;color:var(--mute);padding:8px;border-radius:999px;font:inherit;cursor:pointer}
 .seg button.on{background:var(--gold);color:var(--goldInk);font-weight:700}
-a{color:var(--gold)}[hidden]{display:none!important}
+a{color:var(--gold)}
+.top{display:flex;gap:16px;margin:0 0 16px}[hidden]{display:none!important}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>KaziPay</h1>
+<nav class="top"><a href="index.html">Account</a><a href="advertiser.html">Advertise</a><a href="guide.html">Guide</a></nav>
 
 <section id="auth" class="card" hidden>
   <div class="seg"><button id="tIn" class="on">Sign in</button><button id="tUp">Sign up</button></div>
@@ -59,6 +61,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <p id="advLink" hidden><a href="advertiser.html">Create a campaign</a></p>
   <button class="btn ghost" id="out">Sign out</button>
 </section>
+<footer class="mute" style="margin-top:28px">Questions or problems? Email <a href="mailto:sayimorelinklabs@gmail.com">sayimorelinklabs@gmail.com</a></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
