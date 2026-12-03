@@ -56,7 +56,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <label for="hv">Handle</label><input id="hv">
     <button class="btn" id="hs">Save profile</button>
   </div>
-<p><a href="advertiser.html">Create a campaign</a></p>
+  <p id="advLink" hidden><a href="advertiser.html">Create a campaign</a></p>
   <button class="btn ghost" id="out">Sign out</button>
 </section>
 </div>
@@ -127,6 +127,7 @@ async function loadAccount(user){
   ]);
   if (!u) return;
   $('#hi').textContent = u.full_name;
+  $('#advLink').hidden = u.role === 'earner';
   $('#meta').textContent = user.email + ' · M-Pesa ' + u.mpesa_phone;
   $('#bal').textContent = 'KES ' + Number(w?.balance || 0).toLocaleString('en-KE');
   $('#ref').textContent = location.origin + location.pathname + '?ref=' + u.referral_code;
