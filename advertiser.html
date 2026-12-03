@@ -21,14 +21,15 @@ input,select{width:100%;background:var(--bg);color:var(--ink);border:1px solid v
 .mute{color:var(--mute);font-size:13px}.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 .bar{height:5px;background:var(--line);border-radius:5px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
 .pay{display:flex;gap:16px;margin-top:12px}.pay label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)}.pay input{width:auto}
-a{color:var(--gold)}[hidden]{display:none!important}
+a{color:var(--gold)}
+.top{display:flex;gap:16px;margin:0 0 16px}[hidden]{display:none!important}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>KaziPay</h1>
-<p class="mute"><a href="index.html">Account</a></p>
+<nav class="top"><a href="index.html">Account</a><a href="advertiser.html">Advertise</a><a href="guide.html">Guide</a></nav>
 
 <section id="gate" class="card" hidden>Please <a href="index.html">sign in</a> to create campaigns.</section>
 
@@ -55,6 +56,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <h2 style="margin-top:20px">Your campaigns</h2>
   <div id="list"></div>
 </section>
+<footer class="mute" style="margin-top:28px">Questions or problems? Email <a href="mailto:sayimorelinklabs@gmail.com">sayimorelinklabs@gmail.com</a></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
