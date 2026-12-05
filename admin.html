@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KaziPay: admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#14110c;--panel:#1e1a13;--line:#352e20;--ink:#f2ebdd;--mute:#a49a85;--gold:#c9a24b;--goldInk:#14110c;--ok:#5baa7a;--bad:#d2654d;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#f6f1e6;--panel:#fffaf0;--line:#ddd2ba;--ink:#241e12;--mute:#6f6550;--gold:#8f6a14;--goldInk:#fffaf0;--ok:#2f7d51;--bad:#b3452f;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,sans-serif;padding:env(safe-area-inset-top,0) 16px 40px}
+.wrap{max-width:560px;margin:0 auto;padding-top:20px}
+h1,h2{font-family:Fraunces,Georgia,serif;margin:0 0 8px}h1{color:var(--gold)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
+.btn{background:var(--gold);color:var(--goldInk);border:0;border-radius:10px;padding:10px 14px;font:700 14px "DM Sans",sans-serif;cursor:pointer;margin:10px 6px 0 0}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.mute{color:var(--mute);font-size:13px}.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+a{color:var(--gold)}[hidden]{display:none!important}.top{display:flex;gap:16px;margin:0 0 16px;flex-wrap:wrap}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>KaziPay</h1>
+<nav class="top"><a href="index.html">Account</a><a href="tasks.html">Earn</a><a href="advertiser.html">Advertise</a><a href="guide.html">Guide</a></nav>
+<section id="gate" class="card">Loading…</section>
+<section id="main" hidden>
+  <div class="card"><div class="row"><span>Platform fees earned</span><b id="margin">KES 0</b></div>
+    <p id="msg" class="mute" role="status"></p></div>
+  <h2>Flags and disputes</h2><div id="flags"></div>
+  <h2 style="margin-top:20px">Waiting on advertisers</h2><div id="wait"></div>
+  <h2 style="margin-top:20px">Recent decisions</h2><div id="done"></div>
+</section>
+<footer class="mute" style="margin-top:28px">Questions or problems? Email <a href="mailto:sayimorelinklabs@gmail.com">sayimorelinklabs@gmail.com</a></footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = 'https://lmufnhkhsyvktxcthjxl.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_raOJwgBEIHVtdICxyiBdGg_yT65tYPQ';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = s => document.querySelector(s);
+const kes = n => 'KES ' + Number(n).toLocaleString('en-KE', { maximumFractionDigits: 2 });
+const TYPES = { join_whatsapp:'Join WhatsApp channel', status_post:'Post WhatsApp status', status_view:'View a status',
+  follow:'Follow account', share:'Comment or share', install:'Install app', survey:'Take survey', join_telegram:'Join Telegram channel' };
+const STATUS = { pending:'Waiting for the advertiser', approved:'Approved and paid', rejected:'Rejected', flagged:'Held for admin', disputed:'With admin' };
+function el(tag, text, cls){ const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function say(t, bad){ const m = $('#msg'); m.textContent = t; m.style.color = bad ? 'var(--bad)' : 'var(--ok)'; }
+function hoursLeft(s){ return Math.max(0, Math.ceil(48 - (Date.now() - new Date(s.created_at)) / 36e5)); }
+async function viewEvidence(path){
+  const w = window.open('about:blank', '_blank');
+  const { data } = await sb.storage.from('evidence').createSignedUrl(path, 300);
+  if (data && w) w.location.href = data.signedUrl; else if (w) w.close();
+}
+async function rpc(name, args){ const { error } = await sb.rpc(name, args); if (error) say(error.message, 1); return !error; }
+
+let me = null;
+async function act(id, ok){ if (await rpc('decide_submission', { p_sub: id, p_approve: ok })) { say(ok ? 'Approved and paid.' : 'Rejected.'); load(); } }
+function row(s, camp, canApprove, canReject){
+  const card = el('div', null, 'card'), top = el('div', null, 'row'), l = el('div');
+  l.append(el('div', camp ? TYPES[camp.type] : '', 'mute'), el('div', camp ? camp.title : 'Campaign'),
+    el('div', 'Worker handle: ' + s.handle + ' · ' + STATUS[s.status] + (s.note ? ' · ' + s.note : ''), 'mute'));
+  if (s.flag_reason) l.append(el('div', 'Flagged: ' + s.flag_reason, 'mute'));
+  if (s.dispute_reason) l.append(el('div', 'Worker says: ' + s.dispute_reason, 'mute'));
+  top.append(l, el('b', camp ? kes(camp.price) : ''));
+  card.append(top);
+  const ev = el('button', 'View evidence', 'btn ghost'); ev.onclick = () => viewEvidence(s.evidence_path); card.append(ev);
+  if (canApprove) { const b = el('button', 'Approve', 'btn'); b.onclick = () => act(s.id, true); card.append(b); }
+  if (canReject)  { const b = el('button', 'Reject', 'btn ghost'); b.onclick = () => act(s.id, false); card.append(b); }
+  return card;
+}
+function fill(sel, list, camps, a, r, empty){
+  const box = $(sel); box.replaceChildren();
+  if (!list.length) box.append(el('p', empty, 'mute'));
+  list.forEach(s => box.append(row(s, camps[s.campaign_id], a(s), r(s))));
+}
+async function load(){
+  const [{ data: subs }, { data: cs }, { data: fees }] = await Promise.all([
+    sb.from('submissions').select('*').order('created_at', { ascending: false }).limit(200),
+    sb.from('campaigns').select('id,title,type,price'),
+    sb.from('ledger').select('amount').eq('kind', 'fee').is('user_id', null)
+  ]);
+  const camps = {}; (cs || []).forEach(c => camps[c.id] = c);
+  $('#margin').textContent = kes((fees || []).reduce((t, x) => t + Number(x.amount), 0));
+  const all = subs || [];
+  fill('#flags', all.filter(s => s.status === 'flagged' || s.status === 'disputed'), camps, () => true, () => true, 'No flags or disputes open.');
+  fill('#wait', all.filter(s => s.status === 'pending'), camps, () => true, () => true, 'Nothing waiting.');
+  fill('#done', all.filter(s => s.status === 'approved' || s.status === 'rejected').slice(0, 15), camps, s => s.status === 'rejected', () => false, 'No decisions yet.');
+}
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $('#gate').innerHTML = 'Please <a href="index.html">sign in</a>.'; return; }
+  me = session.user;
+  const { data: u } = await sb.from('users').select('role').eq('id', me.id).single();
+  if (u?.role !== 'admin') { $('#gate').textContent = 'Admins only.'; return; }
+  $('#gate').hidden = true; $('#main').hidden = false; load();
+})();
+</script>
+</body>
+</html>
