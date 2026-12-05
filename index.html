@@ -29,7 +29,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <body>
 <div class="wrap">
 <h1>KaziPay</h1>
-<nav class="top"><a href="index.html">Account</a><a href="advertiser.html">Advertise</a><a href="guide.html">Guide</a></nav>
+<nav class="top"><a href="index.html">Account</a><a href="tasks.html">Earn</a><a href="advertiser.html">Advertise</a><a href="guide.html">Guide</a><a id="adminLink" href="admin.html" hidden>Admin</a></nav>
 
 <section id="auth" class="card" hidden>
   <div class="seg"><button id="tIn" class="on">Sign in</button><button id="tUp">Sign up</button></div>
@@ -131,6 +131,7 @@ async function loadAccount(user){
   if (!u) return;
   $('#hi').textContent = u.full_name;
   $('#advLink').hidden = u.role === 'earner';
+  $('#adminLink').hidden = u.role !== 'admin';
   $('#meta').textContent = user.email + ' · M-Pesa ' + u.mpesa_phone;
   $('#bal').textContent = 'KES ' + Number(w?.balance || 0).toLocaleString('en-KE');
   $('#ref').textContent = location.origin + location.pathname + '?ref=' + u.referral_code;
