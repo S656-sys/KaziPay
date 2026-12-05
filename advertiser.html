@@ -29,7 +29,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <body>
 <div class="wrap">
 <h1>KaziPay</h1>
-<nav class="top"><a href="index.html">Account</a><a href="advertiser.html">Advertise</a><a href="guide.html">Guide</a></nav>
+<nav class="top"><a href="index.html">Account</a><a href="tasks.html">Earn</a><a href="advertiser.html">Advertise</a><a href="guide.html">Guide</a></nav>
 
 <section id="gate" class="card" hidden>Please <a href="index.html">sign in</a> to create campaigns.</section>
 
@@ -94,7 +94,7 @@ $('#create').onclick = async () => {
     advertiser_id: me.id, type: $('#type').value, title, target_url: $('#url').value.trim() || null, quantity: s.q, price: s.p
   }).select().single();
   $('#create').disabled = false;
-  if (error) return say('Could not create the campaign. Check your details.', 1);
+  if (error) return say('Could not create the campaign: ' + error.message, 1);
   $('#title').value = ''; $('#url').value = '';
   await fund(c.id, method); load();
 };
@@ -116,12 +116,52 @@ async function fund(id, method){
   say('No confirmation yet. If you paid, it will appear shortly. Otherwise tap Fund now to try again.', 1);
 }
 
+const STATUS = { pending:'Waiting for you', approved:'Approved and paid', rejected:'Rejected', flagged:'Held for admin', disputed:'With admin' };
+function hoursLeft(s){ return Math.max(0, Math.ceil(48 - (Date.now() - new Date(s.created_at)) / 36e5)); }
+async function viewEvidence(path){
+  const w = window.open('about:blank', '_blank');
+  const { data } = await sb.storage.from('evidence').createSignedUrl(path, 300);
+  if (data && w) w.location.href = data.signedUrl; else if (w) w.close();
+}
+async function decide(id, ok){
+  const { error } = await sb.rpc('decide_submission', { p_sub: id, p_approve: ok });
+  if (error) say(error.message, 1); else load();
+}
+function reviewBlock(subs){
+  const box = document.createElement('div'); box.style.marginTop = '12px';
+  const h = document.createElement('div'); h.className = 'mute'; h.textContent = 'Task-takers (' + subs.length + ')'; box.append(h);
+  subs.forEach(s => {
+    const r = document.createElement('div'); r.style.cssText = 'border-top:1px solid var(--line);padding:8px 0';
+    const who = document.createElement('b'); who.textContent = s.handle;
+    const meta = document.createElement('div'); meta.className = 'mute';
+    meta.textContent = STATUS[s.status] + (s.note ? ' · ' + s.note : '') + (s.status === 'pending' ? ' · auto-approves in ' + hoursLeft(s) + 'h' : '');
+    const ev = document.createElement('button'); ev.className = 'btn ghost'; ev.textContent = 'View evidence'; ev.onclick = () => viewEvidence(s.evidence_path);
+    r.append(who, meta, ev);
+    if (s.status === 'pending') {
+      const a = document.createElement('button'); a.className = 'btn'; a.textContent = 'Approve'; a.onclick = () => decide(s.id, true);
+      const x = document.createElement('button'); x.className = 'btn ghost'; x.textContent = 'Reject'; x.onclick = () => decide(s.id, false);
+      const f = document.createElement('button'); f.className = 'btn ghost'; f.textContent = 'Flag to admin';
+      f.onclick = async () => {
+        const why = prompt('Why does this look fake?'); if (!why) return;
+        const { error } = await sb.rpc('flag_submission', { p_sub: s.id, p_reason: why });
+        if (error) say(error.message, 1); else load();
+      };
+      r.append(a, x, f);
+    }
+    box.append(r);
+  });
+  return box;
+}
+
 async function load(){
   const [{ data: w }, { data: cs }] = await Promise.all([
     sb.from('wallet').select('balance').maybeSingle(),
     sb.from('campaigns').select('*').eq('advertiser_id', me.id).order('created_at', { ascending: false })
   ]);
   balance = Number(w?.balance || 0); $('#bal').textContent = kes(balance);
+  const ids = (cs || []).filter(c => c.status !== 'draft').map(c => c.id);
+  const { data: subs } = ids.length ? await sb.from('submissions').select('*').in('campaign_id', ids).order('created_at', { ascending: false }) : { data: [] };
+  const by = {}; (subs || []).forEach(x => (by[x.campaign_id] = by[x.campaign_id] || []).push(x));
   const list = $('#list'); list.replaceChildren();
   if (!cs?.length) { const p = document.createElement('p'); p.className = 'mute'; p.textContent = 'No campaigns yet.'; list.append(p); return; }
   cs.forEach(c => {
@@ -139,6 +179,7 @@ async function load(){
     const meta = document.createElement('div'); meta.className = 'mute'; meta.style.marginTop = '6px';
     meta.textContent = c.done + ' of ' + c.quantity + ' done · ' + kes(c.price) + ' per task';
     d.append(top, bar, meta);
+    if (c.status !== 'draft') d.append(reviewBlock(by[c.id] || []));
     if (c.status === 'draft') {
       const f = document.createElement('button'); f.className = 'btn'; f.textContent = 'Fund now';
       f.onclick = async () => { f.disabled = true; await fund(c.id, document.querySelector('input[name=pm]:checked').value); load(); };
